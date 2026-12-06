@@ -35,6 +35,9 @@ module StaticAssets
 
   # RFC 9110 `Accept-Encoding` content negotiation over `br`, `gzip`, and `identity`.
   module EncodingNegotiator
+    private record QualityValues, br : Float64?, gzip : Float64?, wildcard : Float64?
+    private record ParsedCoding, name : String, quality : Float64?
+
     def self.negotiate(
       accept_encoding : String?,
       available_br : Bool,
@@ -44,30 +47,31 @@ module StaticAssets
       header = accept_encoding.try(&.strip)
       return Encoding::Identity if header.nil? || header.empty?
 
-      br_q, gzip_q, wildcard_q = collect_q_values(header)
-      effective_br = available_br ? (br_q || wildcard_q || 0.0) : 0.0
-      effective_gzip = available_gzip ? (gzip_q || wildcard_q || 0.0) : 0.0
+      qualities = collect_q_values(header)
+      effective_br = available_br ? (qualities.br || qualities.wildcard || 0.0) : 0.0
+      effective_gzip = available_gzip ? (qualities.gzip || qualities.wildcard || 0.0) : 0.0
 
       select_encoding(effective_br, effective_gzip)
     end
 
-    private def self.collect_q_values(header : String) : {Float64?, Float64?, Float64?}
+    private def self.collect_q_values(header : String) : QualityValues
       br_q : Float64? = nil
       gzip_q : Float64? = nil
       wildcard_q : Float64? = nil
 
       header.split(',') do |part|
-        coding, qvalue = parse_coding(part)
-        next if coding.empty? || qvalue.nil?
+        parsed = parse_coding(part)
+        quality = parsed.quality
+        next if parsed.name.empty? || quality.nil?
 
-        case coding
-        when "br"             then br_q = qvalue
-        when "gzip", "x-gzip" then gzip_q = qvalue
-        when "*"              then wildcard_q = qvalue
+        case parsed.name
+        when "br"             then br_q = quality
+        when "gzip", "x-gzip" then gzip_q = quality
+        when "*"              then wildcard_q = quality
         end
       end
 
-      {br_q, gzip_q, wildcard_q}
+      QualityValues.new(br_q, gzip_q, wildcard_q)
     end
 
     private def self.select_encoding(br_q : Float64, gzip_q : Float64) : Encoding
@@ -85,10 +89,10 @@ module StaticAssets
       end
     end
 
-    private def self.parse_coding(part : String) : {String, Float64?}
+    private def self.parse_coding(part : String) : ParsedCoding
       segments = part.split(';')
       coding = segments[0].strip.downcase
-      return {"", nil} if coding.empty?
+      return ParsedCoding.new("", nil) if coding.empty?
 
       qvalue = 1.0
       segments.each_with_index do |param, idx|
@@ -97,11 +101,11 @@ module StaticAssets
         next unless stripped.starts_with?("q=")
 
         parsed = stripped[2..].to_f64?
-        return {coding, nil} if parsed.nil? || parsed < 0.0 || parsed > 1.0
+        return ParsedCoding.new(coding, nil) if parsed.nil? || parsed < 0.0 || parsed > 1.0
         qvalue = parsed
       end
 
-      {coding, qvalue}
+      ParsedCoding.new(coding, qvalue)
     end
   end
 end

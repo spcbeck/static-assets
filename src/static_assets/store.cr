@@ -65,6 +65,8 @@ module StaticAssets
   class DiskStore
     include Store
 
+    private record SelectedVariant, path : String, info : File::Info, encoding : Encoding
+
     getter root : String
 
     def initialize(root : String = "public")
@@ -105,18 +107,16 @@ module StaticAssets
       has_variants = !br_path.nil? || !gz_path.nil?
 
       encoding = EncodingNegotiator.negotiate(accept_encoding, !br_path.nil?, !gz_path.nil?)
-      chosen_path, chosen_info, resolved_encoding = select_variant(
-        base_path, base_info, br_path, gz_path, encoding
-      )
+      selected = select_variant(base_path, base_info, br_path, gz_path, encoding)
 
       ResolvedAsset.new(
         content_type: MimeTypes.for_path(base_path),
-        size: chosen_info.size,
+        size: selected.info.size,
         last_modified: base_info.modification_time,
-        etag: build_weak_etag(base_info.size, base_info.modification_time, resolved_encoding),
-        encoding: resolved_encoding,
+        etag: build_weak_etag(base_info.size, base_info.modification_time, selected.encoding),
+        encoding: selected.encoding,
         has_compressed_variants: has_variants,
-        file_path: chosen_path,
+        file_path: selected.path,
       )
     end
 
@@ -126,7 +126,7 @@ module StaticAssets
       br_path : String?,
       gz_path : String?,
       encoding : Encoding,
-    ) : {String, File::Info, Encoding}
+    ) : SelectedVariant
       candidate = case encoding
                   when Encoding::Brotli then br_path
                   when Encoding::Gzip   then gz_path
@@ -135,11 +135,11 @@ module StaticAssets
 
       if candidate && candidate != base_path
         if info = File.info?(candidate, follow_symlinks: false)
-          return {candidate, info, encoding} if info.type.file?
+          return SelectedVariant.new(candidate, info, encoding) if info.type.file?
         end
       end
 
-      {base_path, base_info, Encoding::Identity}
+      SelectedVariant.new(base_path, base_info, Encoding::Identity)
     end
 
     private def resolve_real_root : String?
