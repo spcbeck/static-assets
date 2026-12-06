@@ -1,0 +1,20 @@
+name: static_assets
+version: 0.1.0
+
+authors:
+  - Sean Beck <spbeck@gmail.com>
+
+description: |
+  Production static asset HTTP::Handler for Crystal with immutable caching, ETag/304, Brotli/Gzip precompression, byte ranges, and optional in-memory embedding.
+
+repository: https://github.com/spcbeck/static-assets
+documentation: https://spcbeck.github.io/static-assets/
+
+crystal: '>= 1.16.0, < 2.0.0'
+
+license: MIT
+
+development_dependencies:
+  ameba:
+    github: crystal-ameba/ameba
+    version: ~> 1.7.0
