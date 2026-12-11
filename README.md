@@ -107,6 +107,19 @@ end
 | `index_file` | `nil` | Optional directory index filename (e.g. `"index.html"`). |
 | `headers` | `nil` | Optional extra response headers (`Hash(String, String)`). |
 
+## Development & Testing
+
+```sh
+shards install
+crystal spec --order=random
+crystal tool format --check
+ameba
+```
+
+## Contributing
+
+Contributions and questions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, lint/test steps, and pull request guidelines, read our [Code of Conduct](CODE_OF_CONDUCT.md), or join [GitHub Discussions](https://github.com/spcbeck/static-assets/discussions).
+
 ## License
 
 [MIT](LICENSE)

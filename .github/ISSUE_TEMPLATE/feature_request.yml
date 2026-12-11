@@ -1,0 +1,19 @@
+name: Feature Request
+description: Suggest an improvement or new capability for static-assets
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What static serving scenario or RFC header behavior does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Design
+      description: How should the config or handler API behave?
+    validations:
+      required: true

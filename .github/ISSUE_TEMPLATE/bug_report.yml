@@ -1,0 +1,26 @@
+name: Bug Report
+description: Report a bug or HTTP handling issue in static-assets
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected HTTP headers/status/body.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction
+      description: Handler configuration, request headers (e.g. Accept-Encoding, Range), and asset setup.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Environment
+      placeholder: e.g. Crystal 1.22.3, static-assets 0.1.1, macOS/Linux
+    validations:
+      required: true
