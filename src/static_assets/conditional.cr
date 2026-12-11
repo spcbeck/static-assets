@@ -1,7 +1,7 @@
 require "http"
 
 module StaticAssets
-  # Evaluates RFC 9110 conditional GET/HEAD headers (`If-None-Match` and `If-Modified-Since`).
+  # :nodoc:
   module Conditional
     def self.not_modified?(headers : HTTP::Headers, etag : String?, last_modified : Time?) : Bool
       if if_none_match = headers["If-None-Match"]?

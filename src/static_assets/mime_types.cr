@@ -1,7 +1,7 @@
 require "mime"
 
 module StaticAssets
-  # MIME type resolver with deterministic modern web defaults (`.mjs`, `.woff2`, `.avif`, `.webp`, `.wasm`, `.svg`, `.map`).
+  # :nodoc:
   module MimeTypes
     MODERN_TYPES = {
       ".mjs"         => "text/javascript; charset=utf-8",

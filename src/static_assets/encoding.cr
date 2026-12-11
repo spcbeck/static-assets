@@ -33,7 +33,7 @@ module StaticAssets
     end
   end
 
-  # RFC 9110 `Accept-Encoding` content negotiation over `br`, `gzip`, and `identity`.
+  # :nodoc:
   module EncodingNegotiator
     private record QualityValues, br : Float64?, gzip : Float64?, wildcard : Float64?
     private record ParsedCoding, name : String, quality : Float64?

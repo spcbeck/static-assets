@@ -1,7 +1,7 @@
 require "http"
 
 module StaticAssets
-  # Resolved inclusive byte interval for HTTP `206 Partial Content` responses.
+  # :nodoc:
   struct ByteRange
     getter first : Int64
     getter last : Int64
@@ -20,7 +20,7 @@ module StaticAssets
     end
   end
 
-  # Outcome of evaluating `Range` and `If-Range` request headers.
+  # :nodoc:
   enum RangeStatus
     None
     Satisfied
@@ -28,10 +28,10 @@ module StaticAssets
     Ignored
   end
 
-  # Result returned by `RangeParser.parse`.
+  # :nodoc:
   record RangeResult, status : RangeStatus, range : ByteRange? = nil
 
-  # RFC 9110 single byte-range and `If-Range` parser.
+  # :nodoc:
   module RangeParser
     def self.parse(
       header : String?,

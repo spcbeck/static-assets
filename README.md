@@ -4,20 +4,9 @@
 [![Docs](https://img.shields.io/badge/docs-github%20pages-blue)](https://spcbeck.github.io/static-assets/)
 [![License](https://img.shields.io/github/license/spcbeck/static-assets)](LICENSE)
 
-Production static asset `HTTP::Handler` for Crystal (`>= 1.16.0`) with **zero runtime dependencies**.
+Zero-dependency production static asset `HTTP::Handler` for Crystal (`>= 1.16.0`), built to complement [`vite-crystal`](https://github.com/spcbeck/vite-crystal) and [`vite-plugin-crystal`](https://github.com/spcbeck/vite-plugin-crystal).
 
-Built to complement [`vite-crystal`](https://github.com/spcbeck/vite-crystal) and [`vite-plugin-crystal`](https://github.com/spcbeck/vite-plugin-crystal), `static-assets` adds what Crystal's stdlib `HTTP::StaticFileHandler` leaves out: immutable long-lived caching for fingerprinted bundles, precompressed `.br`/`.gz` serving, `ETag` / `Last-Modified` `304` validation, HTTP byte ranges (`206` / `416`), and an optional in-memory single-binary asset store.
-
-## Features
-
-- **Vite-ready cache headers:** Serves `/build/assets/*` (configurable via `immutable_paths` and `immutable_pattern`) with `Cache-Control: public, max-age=31536000, immutable`, and non-fingerprinted files with `public, max-age=0, must-revalidate`.
-- **Precompressed `.br` & `.gz` negotiation:** RFC 9110 `Accept-Encoding` (`br`, `gzip`, `x-gzip`, `q`-values) automatically serves sidecar `.br`/`.gz` files when present, sets `Content-Encoding` + `Vary: Accept-Encoding`, and scopes `ETag` per encoding (`-br`, `-gzip`) to prevent cache collisions.
-- **Conditional `304 Not Modified`:** Evaluates `If-None-Match` (strong/weak/comma lists/`*`) and `If-Modified-Since` per RFC 9110.
-- **Byte Range support (`206` / `416`):** Handles `Range` (`bytes=start-end`, `bytes=start-`, `bytes=-suffix`), `Accept-Ranges: bytes`, and `If-Range` validators.
-- **Filesystem security:** Normalizes URL paths, rejects path-traversal escapes (`400 Bad Request`), and verifies `File.realpath` stays strictly inside `public_dir` for both assets and `.br`/`.gz` sidecars.
-- **Single-binary ready (`MemoryStore`):** Load an entire asset directory (`MemoryStore.from_dir`) or embed compile-time files (`StaticAssets.embed_file`) with SHA-256 strong `ETag`s and paired `.br`/`.gz` bytes.
-
-## Installation
+## Quick Start
 
 Add `static_assets` to your `shard.yml`:
 
@@ -25,14 +14,10 @@ Add `static_assets` to your `shard.yml`:
 dependencies:
   static_assets:
     github: spcbeck/static-assets
-    version: ~> 0.1.0
+    version: ~> 0.1.2
 ```
 
-Run `shards install`, then `require "static_assets"`.
-
-## Usage
-
-### Disk Serving with `HTTP::Server` & `vite-crystal`
+Run `shards install`, then mount `StaticAssets.handler`:
 
 ```crystal
 require "http/server"
@@ -61,6 +46,17 @@ end
 server.bind_tcp("127.0.0.1", 3000)
 server.listen
 ```
+
+## Features
+
+- **Vite-ready cache headers:** Serves `/build/assets/*` (configurable via `immutable_paths` and `immutable_pattern`) with `Cache-Control: public, max-age=31536000, immutable`, and non-fingerprinted files with `public, max-age=0, must-revalidate`.
+- **Precompressed `.br` & `.gz` negotiation:** Automatically serves sidecar `.br`/`.gz` files matching `Accept-Encoding` (`q`-values supported), sets `Content-Encoding` + `Vary: Accept-Encoding`, and scopes `ETag` per encoding (`-br`, `-gzip`).
+- **Conditional `304 Not Modified`:** Evaluates `If-None-Match` (strong/weak/comma lists/`*`) and `If-Modified-Since` per RFC 9110.
+- **Byte Range support (`206` / `416`):** Handles `Range` (`bytes=start-end`, `bytes=start-`, `bytes=-suffix`), `Accept-Ranges: bytes`, and `If-Range` validators.
+- **Filesystem security:** Normalizes URL paths, rejects path-traversal escapes (`400 Bad Request`), and ensures symlinks resolve inside `public_dir`.
+- **Single-binary ready (`MemoryStore`):** Load an asset tree (`MemoryStore.from_dir`) or embed files at compile time (`StaticAssets.embed_file`).
+
+## More Usage
 
 ### Single-Binary In-Memory Serving (`MemoryStore`)
 
