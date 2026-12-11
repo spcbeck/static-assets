@@ -71,19 +71,23 @@ module StaticAssets
 
     def initialize(root : String = "public")
       @root = File.expand_path(root)
+      @real_root = nil.as(String?)
     end
 
     def directory?(relative_path : String) : Bool
       real_root = resolve_real_root
       return false if real_root.nil?
 
-      candidate = join_relative(@root, relative_path)
+      candidate = join_relative(real_root, relative_path)
       return false if candidate.nil?
 
-      resolved = File.realpath(candidate)
-      return false unless within_root?(real_root, resolved)
+      lstat = File.info?(candidate, follow_symlinks: false)
+      return false if lstat.nil?
 
-      File.directory?(resolved)
+      resolved = lstat.symlink? ? File.realpath(candidate) : verify_non_symlink_parent(real_root, candidate)
+      return false if resolved.nil? || !within_root?(real_root, resolved)
+
+      lstat.symlink? ? File.directory?(resolved) : lstat.type.directory?
     rescue File::NotFoundError | File::Error
       false
     end
@@ -96,18 +100,17 @@ module StaticAssets
       real_root = resolve_real_root
       return if real_root.nil?
 
-      base_path = safe_file_path(real_root, relative_path)
-      return if base_path.nil?
+      base_resolved = resolve_base_file(real_root, relative_path)
+      return if base_resolved.nil?
 
-      base_info = File.info?(base_path, follow_symlinks: false)
-      return unless base_info && base_info.type.file?
+      base_path, base_info, parent_real = base_resolved
 
-      br_path = precompressed ? safe_file_path(real_root, "#{relative_path}.br") : nil
-      gz_path = precompressed ? safe_file_path(real_root, "#{relative_path}.gz") : nil
-      has_variants = !br_path.nil? || !gz_path.nil?
+      br_resolved = precompressed ? resolve_sidecar(real_root, parent_real, "#{base_path}.br") : nil
+      gz_resolved = precompressed ? resolve_sidecar(real_root, parent_real, "#{base_path}.gz") : nil
+      has_variants = !br_resolved.nil? || !gz_resolved.nil?
 
-      encoding = EncodingNegotiator.negotiate(accept_encoding, !br_path.nil?, !gz_path.nil?)
-      selected = select_variant(base_path, base_info, br_path, gz_path, encoding)
+      encoding = EncodingNegotiator.negotiate(accept_encoding, !br_resolved.nil?, !gz_resolved.nil?)
+      selected = select_variant(base_path, base_info, br_resolved, gz_resolved, encoding)
 
       ResolvedAsset.new(
         content_type: MimeTypes.for_path(base_path),
@@ -123,42 +126,92 @@ module StaticAssets
     private def select_variant(
       base_path : String,
       base_info : File::Info,
-      br_path : String?,
-      gz_path : String?,
+      br_resolved : {String, File::Info}?,
+      gz_resolved : {String, File::Info}?,
       encoding : Encoding,
     ) : SelectedVariant
-      candidate = case encoding
-                  when Encoding::Brotli then br_path
-                  when Encoding::Gzip   then gz_path
-                  else                       base_path
-                  end
+      resolved = case encoding
+                 when Encoding::Brotli then br_resolved
+                 when Encoding::Gzip   then gz_resolved
+                 end
 
-      if candidate && candidate != base_path
-        if info = File.info?(candidate, follow_symlinks: false)
-          return SelectedVariant.new(candidate, info, encoding) if info.type.file?
-        end
+      if resolved
+        return SelectedVariant.new(resolved[0], resolved[1], encoding)
       end
 
       SelectedVariant.new(base_path, base_info, Encoding::Identity)
     end
 
     private def resolve_real_root : String?
-      File.realpath(@root)
+      if cached = @real_root
+        return cached
+      end
+
+      resolved = File.realpath(@root)
+      @real_root = resolved
+      resolved
     rescue File::NotFoundError | File::Error
       nil
     end
 
-    private def safe_file_path(real_root : String, relative_path : String) : String?
+    private def resolve_base_file(real_root : String, relative_path : String) : {String, File::Info, String}?
       candidate = join_relative(real_root, relative_path)
       return if candidate.nil?
 
-      resolved = File.realpath(candidate)
-      return unless within_root?(real_root, resolved)
+      lstat = File.info?(candidate, follow_symlinks: false)
+      return if lstat.nil?
 
-      info = File.info?(resolved, follow_symlinks: false)
-      return unless info && info.type.file?
+      if lstat.symlink?
+        resolved = File.realpath(candidate)
+        return unless within_root?(real_root, resolved)
 
-      resolved
+        info = File.info?(resolved, follow_symlinks: false)
+        return unless info && info.type.file?
+
+        parent_real = File.dirname(resolved)
+        return unless within_root?(real_root, parent_real)
+
+        return {resolved, info, parent_real}
+      end
+
+      return unless lstat.type.file?
+
+      parent_real = File.realpath(File.dirname(candidate))
+      return unless within_root?(real_root, parent_real)
+
+      {File.join(parent_real, File.basename(candidate)), lstat, parent_real}
+    rescue File::NotFoundError | File::Error
+      nil
+    end
+
+    private def verify_non_symlink_parent(real_root : String, candidate : String) : String?
+      parent_real = File.realpath(File.dirname(candidate))
+      return unless within_root?(real_root, parent_real)
+
+      File.join(parent_real, File.basename(candidate))
+    end
+
+    private def resolve_sidecar(
+      real_root : String,
+      parent_real : String,
+      candidate_path : String,
+    ) : {String, File::Info}?
+      info = File.info?(candidate_path, follow_symlinks: false)
+      return if info.nil?
+
+      if info.symlink?
+        resolved = File.realpath(candidate_path)
+        return unless within_root?(real_root, resolved)
+
+        target_info = File.info?(resolved, follow_symlinks: false)
+        return unless target_info && target_info.type.file?
+
+        return {resolved, target_info}
+      end
+
+      return unless info.type.file?
+
+      {File.join(parent_real, File.basename(candidate_path)), info}
     rescue File::NotFoundError | File::Error
       nil
     end
